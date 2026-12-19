@@ -101,7 +101,9 @@ input[type=month],input[type=date]{color-scheme:dark}
   <div class="list" id="recent"></div>
  </section>
  <section id="history" class="view">
-  <div class="section"><h2>Historial mensual</h2><span>Todos tus meses</span></div>
+  <div class="section"><h2>Historial mensual</h2><span>Consulta tus meses</span></div>
+  <div class="monthbar"><button id="historyPrev" aria-label="Mes anterior">‹</button><input id="historyMonth" type="month" aria-label="Filtrar por mes"><button id="historyNext" aria-label="Mes siguiente">›</button></div>
+  <div class="note" style="margin:-3px 2px 12px">Selecciona un mes para consultar su resumen. Deja el selector vacío para ver todo el historial.</div>
   <div id="historyList" class="list"></div>
  </section>
  <section id="stats" class="view">
@@ -186,7 +188,11 @@ function render(){
 }
 function itemHTML(t){const inc=t.type==='Ingreso';return `<div class="item"><div class="dot">${inc?'↗':'↘'}</div><div class="iteminfo"><strong>${esc(t.concept)}</strong><small>${esc(t.category)} · ${esc(t.person)} · ${new Date(t.date+'T12:00:00').toLocaleDateString('es-ES')}</small></div><div class="itemamt ${inc?'green':'red'}">${inc?'+':'−'}${money(t.amount)}</div><button aria-label="Editar" onclick="editTx('${t.id}')">✎</button><button aria-label="Eliminar" onclick="deleteTx('${t.id}')">×</button></div>`}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function historyHTML(){const months=[...new Set(data.transactions.map(t=>monthOf(t.date)))].sort().reverse();if(!months.length)return '<div class="empty">Cuando registres movimientos, aparecerán aquí.</div>';return months.map(m=>{const x=totals(data.transactions.filter(t=>monthOf(t.date)===m));return `<div class="item" onclick="selectMonth('${m}');showTab('home')" style="cursor:pointer"><div class="dot">📅</div><div class="iteminfo"><strong>${new Date(m+'-02T12:00:00').toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</strong><small>Ingresos ${money(x.in)} · Gastos ${money(x.out)}</small></div><div class="itemamt ${(x.in-x.out)>=0?'green':'red'}">${money(x.in-x.out)}</div></div>`}).join('')}
+function historyHTML(){const filter=document.getElementById('historyMonth')?.value||'';const months=[...new Set(data.transactions.map(t=>monthOf(t.date)).filter(m=>!filter||m===filter))].sort().reverse();if(!months.length)return '<div class="empty">'+(filter?'No hay movimientos registrados en ese mes.':'Cuando registres movimientos, aparecerán aquí.')+'</div>';return months.map(m=>{const x=totals(data.transactions.filter(t=>monthOf(t.date)===m));return `<div class="item" onclick="selectMonth('${m}');showTab('home')" style="cursor:pointer"><div class="dot">📅</div><div class="iteminfo"><strong>${new Date(m+'-02T12:00:00').toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</strong><small>Ingresos ${money(x.in)} · Gastos ${money(x.out)}</small></div><div class="itemamt ${(x.in-x.out)>=0?'green':'red'}">${money(x.in-x.out)}</div></div>`}).join('')}
+function shiftHistoryMonth(delta){const el=document.getElementById('historyMonth');let base=el.value||selected;let d=new Date(base+'-01T12:00:00');d.setMonth(d.getMonth()+delta);el.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');document.getElementById('historyList').innerHTML=historyHTML();}
+document.getElementById('historyMonth').onchange=()=>{document.getElementById('historyList').innerHTML=historyHTML();};
+document.getElementById('historyPrev').onclick=()=>shiftHistoryMonth(-1);
+document.getElementById('historyNext').onclick=()=>shiftHistoryMonth(1);
 function renderStats(){
  const period=document.getElementById('periodType')?.value||'month';const ref=document.getElementById('periodMonth')?.value||selected;let from=ref,to=ref;
  if(period==='quarter'){let d=new Date(ref+'-01T12:00:00');let q=Math.floor(d.getMonth()/3)*3;from=d.getFullYear()+'-'+String(q+1).padStart(2,'0');let z=new Date(d.getFullYear(),q+2,1);to=z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0');}
