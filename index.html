@@ -119,8 +119,7 @@ textarea:focus{border-color:#6adbb2;box-shadow:0 0 0 3px #57e0aa1c}
  </section>
  <section id="history" class="view">
   <div class="section"><h2>Historial mensual</h2><span>Consulta tus meses</span></div>
-  <div class="monthbar"><button id="historyPrev" aria-label="Mes anterior">‹</button><input id="historyMonth" type="month" aria-label="Filtrar por mes"><button id="historyNext" aria-label="Mes siguiente">›</button></div>
-  <div class="note" style="margin:-3px 2px 12px">Selecciona un mes para consultar su resumen. Deja el selector vacío para ver todo el historial.</div>
+  <div class="note" style="margin:-3px 2px 12px">Balance de todos los meses registrados. Pulsa un mes para abrir sus movimientos en Resumen.</div>
   <div id="historyList" class="list"></div>
  </section>
  <section id="stats" class="view">
@@ -241,11 +240,7 @@ function copyTx(id){const t=data.transactions.find(x=>x.id===id);if(!t)return;co
 function clearCopiedTx(){copiedTx=null;localStorage.removeItem(CLIPBOARD_KEY);render();}
 function pasteTx(){if(!copiedTx)return;const originalDay=Number(copiedTx.date.slice(8,10));const [year,month]=selected.split('-').map(Number);const lastDay=new Date(year,month,0).getDate();const day=String(Math.min(originalDay,lastDay)).padStart(2,'0');const date=`${selected}-${day}`;data.transactions.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),type:copiedTx.type,amount:Number(copiedTx.amount),category:copiedTx.category,concept:copiedTx.concept||copiedTx.category,person:copiedTx.person,date});checkLimitForTransaction(data.transactions[data.transactions.length-1]);save();render();} 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function historyHTML(){const filter=document.getElementById('historyMonth')?.value||'';const months=[...new Set(data.transactions.map(t=>monthOf(t.date)).filter(m=>!filter||m===filter))].sort().reverse();if(!months.length)return '<div class="empty">'+(filter?'No hay movimientos registrados en ese mes.':'Cuando registres movimientos, aparecerán aquí.')+'</div>';return months.map(m=>{const x=totals(data.transactions.filter(t=>monthOf(t.date)===m));return `<div class="item" onclick="selectMonth('${m}');showTab('home')" style="cursor:pointer"><div class="dot">📅</div><div class="iteminfo"><strong>${new Date(m+'-02T12:00:00').toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</strong><small>Ingresos ${money(x.in)} · Gastos ${money(x.out)}</small></div><div class="itemamt ${(x.in-x.out)>=0?'green':'red'}">${money(x.in-x.out)}</div></div>`}).join('')}
-function shiftHistoryMonth(delta){const el=document.getElementById('historyMonth');let base=el.value||selected;let d=new Date(base+'-01T12:00:00');d.setMonth(d.getMonth()+delta);el.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');document.getElementById('historyList').innerHTML=historyHTML();}
-document.getElementById('historyMonth').onchange=()=>{document.getElementById('historyList').innerHTML=historyHTML();};
-document.getElementById('historyPrev').onclick=()=>shiftHistoryMonth(-1);
-document.getElementById('historyNext').onclick=()=>shiftHistoryMonth(1);
+function historyHTML(){const months=[...new Set(data.transactions.map(t=>monthOf(t.date)))].sort().reverse();if(!months.length)return '<div class="empty">Cuando registres movimientos, aparecerán aquí.</div>';return months.map(m=>{const x=totals(data.transactions.filter(t=>monthOf(t.date)===m));const balance=x.in-x.out;return `<div class="item" onclick="selectMonth('${m}');showTab('home')" style="cursor:pointer"><div class="dot">📅</div><div class="iteminfo"><strong>${new Date(m+'-02T12:00:00').toLocaleDateString('es-ES',{month:'long',year:'numeric'})}</strong><small>Ingresos ${money(x.in)} · Gastos ${money(x.out)}</small></div><div class="itemamt ${balance>=0?'green':'red'}">${money(balance)}</div></div>`}).join('')}
 function renderStats(){
  const period=document.getElementById('periodType')?.value||'month';const ref=document.getElementById('periodMonth')?.value||selected;let from=ref,to=ref;
  if(period==='quarter'){let d=new Date(ref+'-01T12:00:00');let q=Math.floor(d.getMonth()/3)*3;from=d.getFullYear()+'-'+String(q+1).padStart(2,'0');let z=new Date(d.getFullYear(),q+2,1);to=z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0');}
