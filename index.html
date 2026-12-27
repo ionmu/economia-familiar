@@ -93,27 +93,10 @@ textarea:focus{border-color:#6adbb2;box-shadow:0 0 0 3px #57e0aa1c}
 @media(max-width:370px){nav button{font-size:8px}nav button b{font-size:18px}.amount{font-size:20px}.itemamt{font-size:11px}}
 @media(min-width:600px){body{padding-bottom:30px}nav{position:static;max-width:690px;margin:18px auto;border:1px solid var(--line);border-radius:18px}main{padding-bottom:20px}.modal{align-items:center}.sheet{border-radius:24px}}
 
-
-#authGate{position:fixed;inset:0;z-index:100;background:radial-gradient(ellipse at 12% -10%,#24385d 0,transparent 38%),#0b1020;display:flex;align-items:center;justify-content:center;padding:22px}
-#authCard{width:min(100%,420px);background:linear-gradient(150deg,#19263d,#121c2f);border:1px solid #2b3c58;border-radius:24px;padding:24px;box-shadow:var(--shadow)}
-#authCard h2{margin:0 0 8px;font-size:22px}#authCard p{color:var(--muted);font-size:13px;line-height:1.5;margin:0 0 15px}
-#authCard button{width:100%;margin-top:14px}#authError{color:#ff9aaa;font-size:12px;margin-top:12px;min-height:16px}
-#cloudStatus{font-size:11px;color:var(--muted);margin:8px 2px 0}
 </style>
 </head>
 <body>
-<div id="authGate">
- <form id="authCard">
-  <div style="font-size:30px;margin-bottom:12px">💶</div>
-  <h2>Mi economía familiar</h2>
-  <p>Inicia sesión con la cuenta compartida para acceder a los datos sincronizados de la familia.</p>
-  <label for="authEmail">Correo electrónico</label><input id="authEmail" type="email" autocomplete="username" required>
-  <label for="authPassword">Contraseña</label><input id="authPassword" type="password" autocomplete="current-password" required>
-  <button class="primary" type="submit" id="authSubmit">Iniciar sesión</button>
-  <div id="authError" role="alert"></div>
- </form>
-</div>
-<header><div><h1>Mi economía familiar</h1><small>Control mensual de ingresos y gastos</small><div id="cloudStatus">Conectando con la nube…</div></div><div style="font-size:25px">💶</div></header>
+<header><div><h1>Mi economía familiar</h1><small>Control mensual de ingresos y gastos</small></div><div style="font-size:25px">💶</div></header>
 <main>
  <section id="home" class="view active">
  <div class="monthbar"><button id="prev">‹</button><input id="month" type="month"><button id="next">›</button></div>
@@ -173,9 +156,9 @@ textarea:focus{border-color:#6adbb2;box-shadow:0 0 0 3px #57e0aa1c}
  </section>
  <section id="settings" class="view">
   <div class="section"><h2>Copias de seguridad</h2></div>
-  <div class="card"><p style="margin-top:0">Tus movimientos se sincronizan con la nube y se guardan también en este iPhone. Exporta una copia periódicamente como respaldo adicional.</p><div class="tools"><button class="primary" onclick="exportBackup()">⬇ Exportar copia</button><button class="secondary" onclick="document.getElementById('importFile').click()">⬆ Importar copia</button></div><input id="importFile" type="file" accept="application/json,.json" hidden></div>
+  <div class="card"><p style="margin-top:0">Tus movimientos se guardan en este iPhone, dentro del almacenamiento del navegador. Exporta una copia periódicamente para no perderlos.</p><div class="tools"><button class="primary" onclick="exportBackup()">⬇ Exportar copia</button><button class="secondary" onclick="document.getElementById('importFile').click()">⬆ Importar copia</button></div><input id="importFile" type="file" accept="application/json,.json" hidden></div>
   <div class="section"><h2>Acerca de los datos</h2></div>
-  <div class="card note">La aplicación utiliza una cuenta compartida y una base de datos privada para sincronizar los dos iPhone. Conserva también una copia JSON periódica en Archivos o iCloud Drive.</div><div class="section"><h2>Cuenta</h2></div><div class="card"><p class="note">Sesión de la cuenta familiar.</p><button class="secondary" style="width:100%" onclick="signOutFamily()">Cerrar sesión</button></div>
+  <div class="card note">No hay cuenta ni sincronización en la nube. Los datos no se envían a ningún servidor. Si borras los datos del navegador, cambias de navegador o eliminas esta aplicación, podrías perderlos: conserva una copia JSON en Archivos o iCloud Drive.</div>
   <div class="section"><h2>Gestión</h2></div>
   <div class="card"><button class="secondary" style="width:100%" onclick="manageCategories()">Editar lista de categorías</button><p class="note">Puedes escribir cualquier concepto y elegir una categoría al registrar un movimiento.</p></div>
   <div class="card"><button class="secondary danger" style="width:100%" onclick="clearAll()">Borrar todos los movimientos</button></div>
@@ -204,11 +187,7 @@ textarea:focus{border-color:#6adbb2;box-shadow:0 0 0 3px #57e0aa1c}
 </div></div>
 <div class="modal" id="savingModal"><div class="sheet"><button class="close" onclick="closeSavingForm()">Cerrar</button><h2 id="savingFormTitle">Movimiento de ahorro</h2><form id="savingForm"><input type="hidden" id="savingType"><label>Concepto</label><input id="savingConcept" placeholder="Ej. Aportación mensual" required><div class="formrow"><div><label>Importe (€)</label><input id="savingAmount" type="number" min="0.01" step="0.01" required></div><div><label>Fecha</label><input id="savingDate" type="date" required></div></div><button class="primary save" type="submit">Guardar movimiento</button></form></div></div>
 <div class="modal" id="limitModal"><div class="sheet"><button class="close" type="button" onclick="closeLimitForm()">Cerrar</button><h2 id="limitFormTitle">Añadir límite</h2><form id="limitForm"><input type="hidden" id="limitOldCategory"><label>Categoría</label><select id="limitCategory" required></select><label>Presupuesto máximo mensual (€)</label><input id="limitAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Ej. 300" required><button class="primary save" type="submit">Guardar límite</button></form></div></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const SUPABASE_URL="https://ejeisvqptvkmerdctdna.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY="sb_publishable_Qt0FqrUlbEFUeZFEkxFB-g_x0WznnCn";
-let supabaseClient=null,cloudReady=false,cloudSaveTimer=null,realtimeChannel=null,lastRemoteUpdatedAt=null,appStarted=false;
 const KEY='economiaFamiliar_v1';
 const CLIPBOARD_KEY='economiaFamiliar_txClipboard_v1';
 let copiedTx=null;
@@ -224,56 +203,7 @@ function load(){try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.par
  data.vehicles.forEach(v=>{v.months=Object.fromEntries(Object.entries(v.months||{}).filter(([m])=>m>='2027-01'));});
  save();
 }
-function save(){
- localStorage.setItem(KEY,JSON.stringify(data));
- if(cloudReady){clearTimeout(cloudSaveTimer);cloudSaveTimer=setTimeout(saveToCloud,450);}
-}
-async function saveToCloud(){
- if(!cloudReady||!supabaseClient)return;
- const stamp=new Date().toISOString();
- const payload={id:'main',data:JSON.parse(JSON.stringify(data)),updated_at:stamp};
- const {error}=await supabaseClient.from('family_data').upsert(payload,{onConflict:'id'});
- if(error){setCloudStatus('Error al sincronizar. Comprueba tu conexión.');console.error('Supabase save:',error);return;}
- lastRemoteUpdatedAt=stamp;setCloudStatus('Sincronizado · '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}));
-}
-function setCloudStatus(message){const el=document.getElementById('cloudStatus');if(el)el.textContent=message;}
-function showAuthError(message){document.getElementById('authError').textContent=message;}
-async function startFamilySession(){
- const gate=document.getElementById('authGate');
- const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
- if(sessionError)throw sessionError;
- if(!sessionData.session){gate.style.display='flex';setCloudStatus('Inicia sesión para sincronizar');return;}
- gate.style.display='none';setCloudStatus('Cargando datos familiares…');
- const {data:row,error}=await supabaseClient.from('family_data').select('data,updated_at').eq('id','main').maybeSingle();
- if(error)throw error;
- if(row&&row.data){
-  localStorage.setItem(KEY,JSON.stringify(row.data));load();
-  lastRemoteUpdatedAt=row.updated_at||null;
- }else{
-  // La primera sesión inicializa la fila con los datos locales de este dispositivo.
-  cloudReady=true;await saveToCloud();
- }
- cloudReady=true;appStarted=true;render();
- if(realtimeChannel)await supabaseClient.removeChannel(realtimeChannel);
- realtimeChannel=supabaseClient.channel('family-data-live').on('postgres_changes',{event:'UPDATE',schema:'public',table:'family_data',filter:'id=eq.main'},payload=>{
-  const incoming=payload.new;if(!incoming||!incoming.data||incoming.updated_at===lastRemoteUpdatedAt)return;
-  if(cloudSaveTimer){clearTimeout(cloudSaveTimer);cloudSaveTimer=null;}
-  localStorage.setItem(KEY,JSON.stringify(incoming.data));lastRemoteUpdatedAt=incoming.updated_at;load();render();
-  setCloudStatus('Actualizado desde el otro iPhone · '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}));
- }).subscribe(status=>{if(status==='SUBSCRIBED')setCloudStatus('Sincronización en tiempo real activa');});
-}
-document.getElementById('authCard').addEventListener('submit',async e=>{
- e.preventDefault();const btn=document.getElementById('authSubmit');btn.disabled=true;btn.textContent='Conectando…';showAuthError('');
- try{const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;const {error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;await startFamilySession();}
- catch(err){showAuthError(err.message==='Invalid login credentials'?'Correo o contraseña incorrectos.':(err.message||'No se pudo iniciar sesión.'));}
- finally{btn.disabled=false;btn.textContent='Iniciar sesión';}
-});
-async function signOutFamily(){if(!confirm('¿Quieres cerrar la sesión de la cuenta familiar en este dispositivo?'))return;cloudReady=false;if(realtimeChannel){await supabaseClient.removeChannel(realtimeChannel);realtimeChannel=null;}await supabaseClient.auth.signOut();document.getElementById('authGate').style.display='flex';setCloudStatus('Sesión cerrada');}
-async function initFamilyCloud(){
- if(!window.supabase||!window.supabase.createClient){setCloudStatus('No se pudo cargar el servicio de sincronización.');showAuthError('No se pudo cargar la conexión. Comprueba tu conexión a internet y recarga.');return;}
- supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
- try{await startFamilySession();}catch(err){console.error('Supabase init:',err);setCloudStatus('Error de conexión con la nube');showAuthError('No se pudo conectar con la base de datos: '+(err.message||'error desconocido'));document.getElementById('authGate').style.display='flex';}
-}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));}
 const money=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR'}).format(n||0);
 const monthEl=document.getElementById('month');
 let selected='2027-01';
@@ -364,6 +294,6 @@ function exportBackup(){const blob=new Blob([JSON.stringify({app:'Mi economía f
 document.getElementById('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.transactions)||!Array.isArray(d.categories))throw Error();if(confirm('La importación sustituirá los movimientos, categorías, vehículos, blocs de notas y ahorros actuales. ¿Continuar?')){data={transactions:d.transactions,categories:d.categories,limits:d.limits&&typeof d.limits==='object'&&!Array.isArray(d.limits)?d.limits:{},vehicles:Array.isArray(d.vehicles)&&d.vehicles.length===3?d.vehicles:[{name:'Vehículo 1',months:{}},{name:'Vehículo 2',months:{}},{name:'Vehículo 3',months:{}}],savings:d.savings&&Array.isArray(d.savings.transactions)?d.savings:{opening:0,transactions:[]},vehicleNotes:Array.isArray(d.vehicleNotes)&&d.vehicleNotes.length===3?d.vehicleNotes:[{title:'Bloc de notas 1',vehicleIndex:0,content:''},{title:'Bloc de notas 2',vehicleIndex:1,content:''},{title:'Bloc de notas 3',vehicleIndex:2,content:''}]};save();render();alert('Copia importada correctamente.');}}catch(err){alert('El archivo no parece una copia válida de esta aplicación.');}e.target.value='';};
 function clearAll(){if(confirm('¿Seguro que quieres borrar todos los movimientos? Esta acción no se puede deshacer.')){data.transactions=[];save();render();}}
 function manageCategories(){const val=prompt('Escribe las categorías separadas por comas:',data.categories.join(', '));if(val===null)return;const cats=val.split(',').map(x=>x.trim()).filter(Boolean);if(!cats.length){alert('Debe quedar al menos una categoría.');return;}data.categories=[...new Set(cats)];save();fillCategories();renderStatFilters();renderStats();renderLimits();alert('Categorías actualizadas.');}
-load();document.getElementById('periodMonth').value=selected;document.getElementById('kmStatFrom').value=selected;document.getElementById('kmStatTo').value=selected;renderStatFilters();render();initFamilyCloud();
+load();document.getElementById('periodMonth').value=selected;document.getElementById('kmStatFrom').value=selected;document.getElementById('kmStatTo').value=selected;renderStatFilters();render();
 </script>
 </body></html>
