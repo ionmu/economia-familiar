@@ -112,8 +112,9 @@ textarea:focus{border-color:#6adbb2;box-shadow:0 0 0 3px #57e0aa1c}
   <div class="list" id="recent"></div>
  </section>
  <section id="limits" class="view">
-  <div class="section"><h2>Límites mensuales</h2><span>Control por categoría</span></div>
-  <div class="card note" style="margin-bottom:13px">Establece cuánto quieres gastar como máximo en cada categoría. El gasto se reinicia al comenzar cada mes, pero los límites se mantienen hasta que tú los cambies. Deja una casilla vacía si no quieres controlar esa categoría.</div>
+  <div class="section"><h2>Mis límites</h2><span>Control mensual por categoría</span></div>
+  <div class="card note" style="margin-bottom:13px">Añade solo las categorías que quieras controlar. El gasto empieza de cero cada mes y tus límites se mantienen hasta que los modifiques.</div>
+  <button class="primary" style="width:100%;margin-bottom:14px" onclick="openLimitForm()">＋ Añadir límite</button>
   <div id="limitsList"></div>
  </section>
  <section id="history" class="view">
@@ -165,7 +166,7 @@ textarea:focus{border-color:#6adbb2;box-shadow:0 0 0 3px #57e0aa1c}
  </section>
 </main>
 <nav>
- <button class="active" data-tab="home"><b>⌂</b>Resumen</button><button data-tab="limits"><b>⚑</b>Límites</button><button data-tab="vehicles"><b>🚗</b>Vehículos</button><button data-tab="savings"><b>💰</b>Ahorros</button><button data-tab="history"><b>▤</b>Meses</button><button data-tab="stats"><b>▥</b>Estadísticas</button><button data-tab="settings"><b>⚙</b>Ajustes</button>
+ <button class="active" data-tab="home"><b>⌂</b>Resumen</button><button data-tab="vehicles"><b>🚗</b>Vehículos</button><button data-tab="savings"><b>💰</b>Ahorros</button><button data-tab="limits"><b>⚑</b>Límites</button><button data-tab="history"><b>▤</b>Meses</button><button data-tab="stats"><b>▥</b>Estadísticas</button><button data-tab="settings"><b>⚙</b>Ajustes</button>
 </nav>
 <div class="modal" id="vehicleNoteModal"><div class="sheet">
  <button class="close" onclick="closeVehicleNote()">Cerrar</button><h2 id="vehicleNoteHeading">Bloc de notas</h2>
@@ -186,6 +187,7 @@ textarea:focus{border-color:#6adbb2;box-shadow:0 0 0 3px #57e0aa1c}
  </form>
 </div></div>
 <div class="modal" id="savingModal"><div class="sheet"><button class="close" onclick="closeSavingForm()">Cerrar</button><h2 id="savingFormTitle">Movimiento de ahorro</h2><form id="savingForm"><input type="hidden" id="savingType"><label>Concepto</label><input id="savingConcept" placeholder="Ej. Aportación mensual" required><div class="formrow"><div><label>Importe (€)</label><input id="savingAmount" type="number" min="0.01" step="0.01" required></div><div><label>Fecha</label><input id="savingDate" type="date" required></div></div><button class="primary save" type="submit">Guardar movimiento</button></form></div></div>
+<div class="modal" id="limitModal"><div class="sheet"><button class="close" type="button" onclick="closeLimitForm()">Cerrar</button><h2 id="limitFormTitle">Añadir límite</h2><form id="limitForm"><input type="hidden" id="limitOldCategory"><label>Categoría</label><select id="limitCategory" required></select><label>Presupuesto máximo mensual (€)</label><input id="limitAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Ej. 300" required><button class="primary save" type="submit">Guardar límite</button></form></div></div>
 <script>
 const KEY='economiaFamiliar_v1';
 const CLIPBOARD_KEY='economiaFamiliar_txClipboard_v1';
@@ -223,7 +225,12 @@ function render(){
  renderStats();renderVehicles();renderSavings();renderStatFilters();renderLimits();
 }
 function monthCategoryExpense(month,category){return data.transactions.filter(t=>t.type==='Gasto'&&monthOf(t.date)===month&&t.category===category).reduce((sum,t)=>sum+Number(t.amount||0),0);}
-function renderLimits(){const el=document.getElementById('limitsList');if(!el)return;el.innerHTML=data.categories.map((cat,i)=>{const raw=data.limits?.[cat],limit=raw===undefined?'':String(raw),spent=monthCategoryExpense(selected,cat),has=limit!==''&&Number(limit)>0,pct=has?Math.min(100,spent/Number(limit)*100):0,over=has&&spent>Number(limit);return `<div class="limit-row"><div class="limit-info"><strong>${esc(cat)}</strong><small>${has?`Este mes: ${money(spent)} de ${money(Number(limit))}`:'Sin límite establecido'}</small>${has?`<div class="limit-progress ${over?'over':''}"><span style="width:${pct}%"></span></div>`:''}</div><input type="number" min="0.01" step="0.01" inputmode="decimal" aria-label="Límite mensual de ${esc(cat)} en euros" placeholder="Sin límite" value="${limit}" onchange="setCategoryLimit('${esc(cat).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}',this.value)"></div>`}).join('');}
+function renderLimits(){const el=document.getElementById('limitsList');if(!el)return;const entries=data.categories.filter(cat=>Number(data.limits?.[cat])>0);if(!entries.length){el.innerHTML='<div class="empty">Todavía no has añadido ningún límite. Pulsa «Añadir límite» para empezar.</div>';return;}el.innerHTML=entries.map(cat=>{const limit=Number(data.limits[cat]),spent=monthCategoryExpense(selected,cat),pct=Math.min(100,spent/limit*100),over=spent>limit;return `<div class="limit-row"><div class="limit-info"><strong>${esc(cat)}</strong><small>${money(spent)} gastados de ${money(limit)} este mes</small><div class="limit-progress ${over?'over':''}"><span style="width:${pct}%"></span></div></div><div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0"><button class="secondary" style="padding:7px 10px;min-height:0;font-size:11px" onclick="editCategoryLimit('${esc(cat).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')">Modificar</button><button class="secondary" style="padding:7px 10px;min-height:0;font-size:11px" onclick="deleteCategoryLimit('${esc(cat).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}')">Eliminar</button></div></div>`}).join('');}
+function openLimitForm(category=''){const old=document.getElementById('limitOldCategory');const sel=document.getElementById('limitCategory');old.value=category;document.getElementById('limitFormTitle').textContent=category?'Modificar límite':'Añadir límite';const available=data.categories.filter(cat=>category===cat||!(Number(data.limits?.[cat])>0));sel.innerHTML=available.map(cat=>`<option value="${esc(cat)}">${esc(cat)}</option>`).join('');if(category)sel.value=category;document.getElementById('limitAmount').value=category?data.limits[category]:'';document.getElementById('limitModal').classList.add('show');}
+function closeLimitForm(){document.getElementById('limitModal').classList.remove('show');}
+function editCategoryLimit(category){openLimitForm(category);}
+function deleteCategoryLimit(category){if(!confirm(`¿Eliminar el límite de ${category}?`))return;delete data.limits[category];save();renderLimits();}
+document.getElementById('limitForm').addEventListener('submit',e=>{e.preventDefault();const old=document.getElementById('limitOldCategory').value,cat=document.getElementById('limitCategory').value,n=Number(document.getElementById('limitAmount').value);if(!cat||!Number.isFinite(n)||n<=0)return;if(old&&old!==cat)delete data.limits[old];data.limits[cat]=n;save();closeLimitForm();renderLimits();});
 function setCategoryLimit(category,value){if(!data.limits||typeof data.limits!=='object')data.limits={};const n=Number(String(value).replace(',','.'));if(value===''||!Number.isFinite(n)||n<=0)delete data.limits[category];else data.limits[category]=n;save();renderLimits();}
 function checkLimitForTransaction(tx){if(tx.type!=='Gasto')return;const limit=Number(data.limits?.[tx.category]);if(!(limit>0))return;const spent=monthCategoryExpense(monthOf(tx.date),tx.category);if(spent>limit){const key=monthOf(tx.date)+'|'+tx.category;limitWarnings=limitWarnings.filter(w=>w.key!==key);limitWarnings.push({key,category:tx.category,spent,limit});}}
 function renderLimitWarnings(){const el=document.getElementById('limitWarnings');if(!el)return;const warnings=limitWarnings.filter(w=>w.key.startsWith(selected+'|'));el.innerHTML=warnings.map(w=>`<div class="limit-warning"><div><strong>Has gastado demasiado, revísalo.</strong><small>${esc(w.category)} · ${money(w.spent)} de ${money(w.limit)} este mes.</small></div><button type="button" aria-label="Cerrar aviso" onclick="dismissLimitWarning('${esc(w.key).replace(/'/g,"\\'")}')">×</button></div>`).join('');}
