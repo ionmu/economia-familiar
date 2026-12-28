@@ -209,7 +209,7 @@ textarea:focus{border-color:#6adbb2;box-shadow:0 0 0 3px #57e0aa1c}
 <script>
 const SUPABASE_URL="https://ejeisvqptvkmerdctdna.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_Qt0FqrUlbEFUeZFEkxFB-g_x0WznnCn";
-let supabaseClient=null,cloudReady=false,cloudSaveTimer=null,realtimeChannel=null,lastRemoteUpdatedAt=null,appStarted=false;
+let supabaseClient=null,cloudReady=false,cloudSaveTimer=null,syncPollTimer=null,lastRemoteUpdatedAt=null,appStarted=false,lastUserInteractionAt=0;
 const KEY='economiaFamiliar_v1';
 const CLIPBOARD_KEY='economiaFamiliar_txClipboard_v1';
 let copiedTx=null;
@@ -255,21 +255,31 @@ async function startFamilySession(){
   cloudReady=true;await saveToCloud();
  }
  cloudReady=true;appStarted=true;render();
- if(realtimeChannel)await supabaseClient.removeChannel(realtimeChannel);
- realtimeChannel=supabaseClient.channel('family-data-live').on('postgres_changes',{event:'UPDATE',schema:'public',table:'family_data',filter:'id=eq.main'},payload=>{
-  const incoming=payload.new;if(!incoming||!incoming.data||incoming.updated_at===lastRemoteUpdatedAt)return;
-  if(cloudSaveTimer){clearTimeout(cloudSaveTimer);cloudSaveTimer=null;}
-  localStorage.setItem(KEY,JSON.stringify(incoming.data));lastRemoteUpdatedAt=incoming.updated_at;load();render();
-  setCloudStatus('Actualizado desde el otro iPhone · '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}));
- }).subscribe(status=>{if(status==='SUBSCRIBED')setCloudStatus('Sincronización en tiempo real activa');});
+ if(syncPollTimer)clearInterval(syncPollTimer);
+ syncPollTimer=setInterval(checkRemoteChanges,300000);
+ setCloudStatus('Sincronización automática cada 5 minutos');
 }
+async function checkRemoteChanges(){
+ if(!cloudReady||!supabaseClient||document.visibilityState==='hidden')return;
+ // No reemplazar la pantalla mientras se está usando la app o editando un formulario.
+ const modalOpen=!!document.querySelector('.modal.show');
+ const editingField=document.activeElement&&/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
+ const recentlyActive=Date.now()-lastUserInteractionAt<30000;
+ if(modalOpen||editingField||recentlyActive||cloudSaveTimer)return;
+ const {data:row,error}=await supabaseClient.from('family_data').select('data,updated_at').eq('id','main').maybeSingle();
+ if(error){console.error('Supabase poll:',error);setCloudStatus('No se pudo comprobar la sincronización.');return;}
+ if(!row||!row.data||!row.updated_at||row.updated_at===lastRemoteUpdatedAt)return;
+ localStorage.setItem(KEY,JSON.stringify(row.data));lastRemoteUpdatedAt=row.updated_at;load();render();
+ setCloudStatus('Actualizado desde el otro iPhone · '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}));
+}
+['pointerdown','keydown','touchstart','scroll'].forEach(eventName=>document.addEventListener(eventName,()=>{lastUserInteractionAt=Date.now();},{passive:true}));
 document.getElementById('authCard').addEventListener('submit',async e=>{
  e.preventDefault();const btn=document.getElementById('authSubmit');btn.disabled=true;btn.textContent='Conectando…';showAuthError('');
  try{const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;const {error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;await startFamilySession();}
  catch(err){showAuthError(err.message==='Invalid login credentials'?'Correo o contraseña incorrectos.':(err.message||'No se pudo iniciar sesión.'));}
  finally{btn.disabled=false;btn.textContent='Iniciar sesión';}
 });
-async function signOutFamily(){if(!confirm('¿Quieres cerrar la sesión de la cuenta familiar en este dispositivo?'))return;cloudReady=false;if(realtimeChannel){await supabaseClient.removeChannel(realtimeChannel);realtimeChannel=null;}await supabaseClient.auth.signOut();document.getElementById('authGate').style.display='flex';setCloudStatus('Sesión cerrada');}
+async function signOutFamily(){if(!confirm('¿Quieres cerrar la sesión de la cuenta familiar en este dispositivo?'))return;cloudReady=false;if(syncPollTimer){clearInterval(syncPollTimer);syncPollTimer=null;}if(cloudSaveTimer){clearTimeout(cloudSaveTimer);cloudSaveTimer=null;}await supabaseClient.auth.signOut();document.getElementById('authGate').style.display='flex';setCloudStatus('Sesión cerrada');}
 async function initFamilyCloud(){
  if(!window.supabase||!window.supabase.createClient){setCloudStatus('No se pudo cargar el servicio de sincronización.');showAuthError('No se pudo cargar la conexión. Comprueba tu conexión a internet y recarga.');return;}
  supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
@@ -305,7 +315,7 @@ function setCategoryLimit(category,value){if(!data.limits||typeof data.limits!==
 function checkLimitForTransaction(tx){if(tx.type!=='Gasto')return;const limit=Number(data.limits?.[tx.category]);if(!(limit>0))return;const spent=monthCategoryExpense(monthOf(tx.date),tx.category);if(spent>limit){const key=monthOf(tx.date)+'|'+tx.category;limitWarnings=limitWarnings.filter(w=>w.key!==key);limitWarnings.push({key,category:tx.category,spent,limit});}}
 function renderLimitWarnings(){const el=document.getElementById('limitWarnings');if(!el)return;const warnings=limitWarnings.filter(w=>w.key.startsWith(selected+'|'));el.innerHTML=warnings.map(w=>`<div class="limit-warning"><div><strong>Has gastado demasiado, revísalo.</strong><small>${esc(w.category)} · ${money(w.spent)} de ${money(w.limit)} este mes.</small></div><button type="button" aria-label="Cerrar aviso" onclick="dismissLimitWarning('${esc(w.key).replace(/'/g,"\\'")}')">×</button></div>`).join('');}
 function dismissLimitWarning(key){limitWarnings=limitWarnings.filter(w=>w.key!==key);renderLimitWarnings();}
-function itemHTML(t){const inc=t.type==='Ingreso',limit=Number(data.limits?.[t.category]||0),over=!inc&&limit>0&&monthCategoryExpense(monthOf(t.date),t.category)>limit,period=new Date(t.date.slice(0,7)+'-02T12:00:00').toLocaleDateString('es-ES',{month:'long',year:'numeric'}),concept=t.type==='Gasto'&&t.category==='Otros'&&t.concept&&t.concept!==t.category?` · ${esc(t.concept)}`:'';return `<div class="item"><div class="dot">${inc?'↗':'↘'}</div><div class="iteminfo"><strong class="${over?'over-limit-category':''}">${esc(t.category||'Movimiento')}</strong><small>${esc(t.person||'')}${concept} · ${period}</small></div><div class="itemamt ${inc?'green':'red'}">${inc?'+':'−'}${money(t.amount)}</div><details class="tx-menu"><summary aria-label="Más opciones">⋯</summary><div class="tx-menu-pop"><button type="button" onclick="copyTx('${t.id}')">▢ Copiar movimiento</button><button type="button" onclick="editTx('${t.id}')">✎ Editar</button><button type="button" onclick="deleteTx('${t.id}')">× Eliminar</button></div></details></div>`}
+function itemHTML(t){const inc=t.type==='Ingreso',limit=Number(data.limits?.[t.category]||0),over=!inc&&limit>0&&monthCategoryExpense(monthOf(t.date),t.category)>limit,period=new Date(t.date.slice(0,7)+'-02T12:00:00').toLocaleDateString('es-ES',{month:'long',year:'numeric'}),concept=t.category==='Otros'&&t.concept&&t.concept!==t.category?` · ${esc(t.concept)}`:'';return `<div class="item"><div class="dot">${inc?'↗':'↘'}</div><div class="iteminfo"><strong class="${over?'over-limit-category':''}">${esc(t.category||'Movimiento')}</strong><small>${esc(t.person||'')}${concept} · ${period}</small></div><div class="itemamt ${inc?'green':'red'}">${inc?'+':'−'}${money(t.amount)}</div><details class="tx-menu"><summary aria-label="Más opciones">⋯</summary><div class="tx-menu-pop"><button type="button" onclick="copyTx('${t.id}')">▢ Copiar movimiento</button><button type="button" onclick="editTx('${t.id}')">✎ Editar</button><button type="button" onclick="deleteTx('${t.id}')">× Eliminar</button></div></details></div>`}
 function renderCopyPanel(){const el=document.getElementById('copyPanel');if(!el)return;if(!copiedTx){el.innerHTML='';return;}el.innerHTML=`<div class="copy-panel"><div><strong>Movimiento copiado: ${esc(copiedTx.category||copiedTx.type)} · ${money(copiedTx.amount)}</strong><small>Se pegará en ${new Date(selected+'-02T12:00:00').toLocaleDateString('es-ES',{month:'long',year:'numeric'})}.</small></div><button type="button" onclick="pasteTx()">Pegar aquí</button><button class="copy-dismiss" type="button" aria-label="Cerrar y borrar movimiento copiado" title="Cerrar y borrar movimiento copiado" onclick="clearCopiedTx()">×</button></div>`;}
 function copyTx(id){const t=data.transactions.find(x=>x.id===id);if(!t)return;copiedTx={type:t.type,amount:Number(t.amount),category:t.category,concept:t.concept||t.category,person:t.person,date:t.date};localStorage.setItem(CLIPBOARD_KEY,JSON.stringify(copiedTx));render();}
 function clearCopiedTx(){copiedTx=null;localStorage.removeItem(CLIPBOARD_KEY);render();}
@@ -356,12 +366,12 @@ monthEl.onchange=()=>selectMonth(monthEl.value);
 function showTab(tab){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===tab));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function fillCategories(){document.getElementById('category').innerHTML=data.categories.map(c=>`<option>${esc(c)}</option>`).join('');}
-function syncMovementFields(){const type=document.getElementById('type').value,category=document.getElementById('category').value,isExpense=type==='Gasto',isOther=isExpense&&category==='Otros';document.getElementById('dateField').style.display='none';document.getElementById('date').required=false;document.getElementById('conceptField').style.display=isOther?'':'none';document.getElementById('concept').required=isOther;}
+function syncMovementFields(){const type=document.getElementById('type').value,category=document.getElementById('category').value,isExpense=type==='Gasto',isOther=category==='Otros';document.getElementById('dateField').style.display='none';document.getElementById('date').required=false;document.getElementById('conceptField').style.display=isOther?'':'none';document.getElementById('concept').required=isOther;}
 document.getElementById('type').addEventListener('change',syncMovementFields);
 function openForm(type){document.getElementById('movementForm').reset();document.getElementById('editId').value='';document.getElementById('formTitle').textContent='Añadir '+type.toLowerCase();document.getElementById('type').value=type;document.getElementById('date').value=selected+'-01';fillCategories();syncMovementFields();document.getElementById('modal').classList.add('show');}
 function closeForm(){document.getElementById('modal').classList.remove('show');}
 function editTx(id){const t=data.transactions.find(x=>x.id===id);if(!t)return;openForm(t.type);document.getElementById('formTitle').textContent='Editar movimiento';document.getElementById('editId').value=id;document.getElementById('type').value=t.type;document.getElementById('value').value=t.amount;document.getElementById('date').value=t.date;document.getElementById('category').value=t.category;document.getElementById('concept').value=t.concept&&t.concept!==t.category?t.concept:'';document.getElementById('person').value=t.person;syncMovementFields();}
-document.getElementById('movementForm').onsubmit=e=>{e.preventDefault();const id=document.getElementById('editId').value,type=document.getElementById('type').value,category=document.getElementById('category').value,isOther=type==='Gasto'&&category==='Otros';const date=selected+'-01';const tx={id:id|| (crypto.randomUUID?crypto.randomUUID():String(Date.now())),type,concept:isOther?document.getElementById('concept').value.trim():category,amount:Number(document.getElementById('value').value),date,category,person:document.getElementById('person').value};if(id)data.transactions=data.transactions.map(x=>x.id===id?tx:x);else data.transactions.push(tx);checkLimitForTransaction(tx);save();selected=monthOf(tx.date);monthEl.value=selected;closeForm();render();};
+document.getElementById('movementForm').onsubmit=e=>{e.preventDefault();const id=document.getElementById('editId').value,type=document.getElementById('type').value,category=document.getElementById('category').value,isOther=category==='Otros';const date=selected+'-01';const tx={id:id|| (crypto.randomUUID?crypto.randomUUID():String(Date.now())),type,concept:isOther?document.getElementById('concept').value.trim():category,amount:Number(document.getElementById('value').value),date,category,person:document.getElementById('person').value};if(id)data.transactions=data.transactions.map(x=>x.id===id?tx:x);else data.transactions.push(tx);checkLimitForTransaction(tx);save();selected=monthOf(tx.date);monthEl.value=selected;closeForm();render();};
 function deleteTx(id){if(confirm('¿Eliminar este movimiento?')){data.transactions=data.transactions.filter(t=>t.id!==id);save();render();}}
 function exportBackup(){const blob=new Blob([JSON.stringify({app:'Mi economía familiar',version:2,exportedAt:new Date().toISOString(),...data},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='copia-economia-familiar-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);}
 document.getElementById('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.transactions)||!Array.isArray(d.categories))throw Error();if(confirm('La importación sustituirá los movimientos, categorías, vehículos, blocs de notas y ahorros actuales. ¿Continuar?')){data={transactions:d.transactions,categories:d.categories,limits:d.limits&&typeof d.limits==='object'&&!Array.isArray(d.limits)?d.limits:{},vehicles:Array.isArray(d.vehicles)&&d.vehicles.length===3?d.vehicles:[{name:'Vehículo 1',months:{}},{name:'Vehículo 2',months:{}},{name:'Vehículo 3',months:{}}],savings:d.savings&&Array.isArray(d.savings.transactions)?d.savings:{opening:0,transactions:[]},vehicleNotes:Array.isArray(d.vehicleNotes)&&d.vehicleNotes.length===3?d.vehicleNotes:[{title:'Bloc de notas 1',vehicleIndex:0,content:''},{title:'Bloc de notas 2',vehicleIndex:1,content:''},{title:'Bloc de notas 3',vehicleIndex:2,content:''}]};save();render();alert('Copia importada correctamente.');}}catch(err){alert('El archivo no parece una copia válida de esta aplicación.');}e.target.value='';};
